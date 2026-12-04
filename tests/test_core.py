@@ -40,5 +40,34 @@ class ParkTests(unittest.TestCase):
             park.run_day(-1)
 
 
+    def test_preview_matches_next_day_without_changing_park(self):
+        park = Park(budget=150)
+        park.add_path((1, 0))
+        park.build((2, 0), 100, capacity=3, ticket=5, upkeep=2)
+        park.build((1, 1), 10, upkeep=4)
+        park.rides[(1, 1)].opened = False
+        before = (park.day, park.balance, set(park.paths), set(park.rides))
+        expected = {"day": 1, "served": 3, "revenue": 15, "maintenance": 6, "balance": 49}
+        self.assertEqual(park.preview_day(7), expected)
+        self.assertEqual(park.preview_day(7), expected)
+        self.assertEqual((park.day, park.balance, park.paths, set(park.rides)), before)
+        self.assertFalse(park.rides[(1, 1)].opened)
+        self.assertEqual(park.run_day(7), expected)
+        self.assertEqual((park.day, park.balance), (1, 49))
+
+    def test_preview_uses_current_layout_and_honors_zero_visitors(self):
+        park = Park()
+        park.build((2, 0), 20, upkeep=3)
+        self.assertEqual(park.preview_day(5)["served"], 0)
+        park.add_path((1, 0))
+        self.assertEqual(park.preview_day(5)["served"], 5)
+        self.assertEqual(park.preview_day(0),
+                         {"day": 1, "served": 0, "revenue": 0, "maintenance": 3, "balance": 477})
+        for operation in (park.preview_day, park.run_day):
+            with self.assertRaises(ValueError):
+                operation(-1)
+        self.assertEqual((park.day, park.balance), (0, 480))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -57,7 +57,8 @@ class Park:
                     queue.append(neighbor)
         return seen
 
-    def run_day(self, visitors: int):
+    def preview_day(self, visitors: int) -> dict[str, int]:
+        """Forecast the next day with the current layout without changing the park."""
         if type(visitors) is not int or visitors < 0:
             raise ValueError("invalid visitors")
         connected = self.connected_paths()
@@ -70,10 +71,14 @@ class Park:
                 count = min(ride.capacity, visitors - served)
                 served += count
                 revenue += count * ride.ticket
-        self.balance += revenue - expense
-        self.day += 1
-        return {"day": self.day, "served": served, "revenue": revenue,
-                "maintenance": expense, "balance": self.balance}
+        return {"day": self.day + 1, "served": served, "revenue": revenue,
+                "maintenance": expense, "balance": self.balance + revenue - expense}
+
+    def run_day(self, visitors: int) -> dict[str, int]:
+        report = self.preview_day(visitors)
+        self.balance = report["balance"]
+        self.day = report["day"]
+        return report
 
 
 if __name__ == "__main__":

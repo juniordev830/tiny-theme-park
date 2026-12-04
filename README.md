@@ -85,6 +85,8 @@ Multiplayer, monetização e física 3D complexa não fazem parte da primeira en
 
 Grade de construção, orçamento, conexão de caminhos, capacidade, receita e manutenção diária.
 
+Use `park.preview_day(visitantes)` para prever atendimento, receita, manutenção e saldo sem avançar o dia nem alterar o parque. Para ver cenários alternativos, ajuste o mapa ou o número de visitantes e rode a prévia novamente. Use `park.run_day(visitantes)` para aplicar o mesmo cálculo e avançar um dia.
+
 O arquivo `core.py` contém a implementação executável em Python 3.11+ e `tests/test_core.py` cobre regras, entradas inválidas e repetibilidade. O núcleo Python roda de forma independente da versão visual.
 
 Para executar a demonstração:
