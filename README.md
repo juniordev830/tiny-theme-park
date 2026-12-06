@@ -87,6 +87,8 @@ Grade de construção, orçamento, conexão de caminhos, capacidade, receita e m
 
 Use `park.preview_day(visitantes)` para prever atendimento, receita, manutenção e saldo sem avançar o dia nem alterar o parque. Para ver cenários alternativos, ajuste o mapa ou o número de visitantes e rode a prévia novamente. Use `park.run_day(visitantes)` para aplicar o mesmo cálculo e avançar um dia.
 
+No núcleo Python, use `park.set_ride_open((2, 0), False)` para fechar temporariamente uma atração já construída nessa posição e `True` para reabrir. Uma atração fechada para de atender e gerar receita, mas mantém o custo de manutenção. A mudança não avança o dia e não acrescenta controles na Unity.
+
 O arquivo `core.py` contém a implementação executável em Python 3.11+ e `tests/test_core.py` cobre regras, entradas inválidas e repetibilidade. O núcleo Python roda de forma independente da versão visual.
 
 Para executar a demonstração:
