@@ -46,6 +46,14 @@ class Park:
         self.balance -= cost
         self.rides[at] = Ride(at, capacity, ticket, upkeep)
 
+    def set_ride_open(self, at: tuple[int, int], opened: bool) -> None:
+        """Change an existing ride's operating status without advancing the day."""
+        if type(opened) is not bool:
+            raise ValueError("ride status must be a boolean")
+        if not self.inside(at) or at not in self.rides:
+            raise ValueError("no attraction at this cell")
+        self.rides[at].opened = opened
+
     def connected_paths(self):
         seen = {(0, 0)}
         queue = deque(seen)

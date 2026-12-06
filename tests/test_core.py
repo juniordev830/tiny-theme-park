@@ -55,6 +55,35 @@ class ParkTests(unittest.TestCase):
         self.assertEqual(park.run_day(7), expected)
         self.assertEqual((park.day, park.balance), (1, 49))
 
+    def test_closing_ride_keeps_maintenance_and_reopening_restores_access(self):
+        park = Park(budget=100)
+        park.add_path((1, 0))
+        park.build((2, 0), cost=40, capacity=3, ticket=7, upkeep=4)
+        park.set_ride_open((2, 0), False)
+        park.set_ride_open((2, 0), False)
+        self.assertEqual((park.balance, park.day), (60, 0))
+        closed = {"day": 1, "served": 0, "revenue": 0, "maintenance": 4, "balance": 56}
+        self.assertEqual(park.preview_day(10), closed)
+        self.assertEqual(park.run_day(10), closed)
+
+        park.set_ride_open((2, 0), True)
+        self.assertEqual((park.balance, park.day), (56, 1))
+        opened = {"day": 2, "served": 3, "revenue": 21, "maintenance": 4, "balance": 73}
+        self.assertEqual(park.preview_day(10), opened)
+        self.assertEqual(park.run_day(10), opened)
+
+    def test_changing_ride_status_rejects_invalid_cells_and_non_boolean_values(self):
+        park = Park()
+        park.add_path((1, 0))
+        park.build((2, 0), 20)
+        before = park.preview_day(7)
+        for position, state in (((2, 0), 0), ((2, 0), "false"), ((1, 0), False),
+                                ((3, 3), False), ((-1, 0), False), ([2, 0], False)):
+            with self.subTest(position=position, state=state), self.assertRaises(ValueError):
+                park.set_ride_open(position, state)
+        self.assertEqual(park.preview_day(7), before)
+        self.assertEqual((park.balance, park.day), (480, 0))
+
     def test_preview_uses_current_layout_and_honors_zero_visitors(self):
         park = Park()
         park.build((2, 0), 20, upkeep=3)
