@@ -36,6 +36,12 @@ class Park:
             raise ValueError("invalid or occupied cell")
         self.paths.add(at)
 
+    def remove_path(self, at: tuple[int, int]) -> None:
+        """Remove a path from the layout, keeping the park entrance intact."""
+        if not self.inside(at) or at == (0, 0) or at not in self.paths:
+            raise ValueError("no removable path at this cell")
+        self.paths.remove(at)
+
     def build(self, at, cost, capacity=10, ticket=5, upkeep=2):
         if not self.inside(at) or at in self.paths or at in self.rides:
             raise ValueError("invalid attraction cell")
