@@ -98,5 +98,35 @@ class ParkTests(unittest.TestCase):
         self.assertEqual((park.day, park.balance), (0, 480))
 
 
+    def test_remove_path_disconnects_then_readding_restores_access(self):
+        park = Park()
+        park.add_path((1, 0))
+        park.add_path((2, 0))
+        park.build((3, 0), cost=30, capacity=4, ticket=5, upkeep=3)
+        self.assertEqual(park.preview_day(10)["served"], 4)
+        park.remove_path((1, 0))
+        self.assertEqual(park.connected_paths(), {(0, 0)})
+        self.assertIn((2, 0), park.paths)
+        self.assertIn((3, 0), park.rides)
+        self.assertEqual((park.day, park.balance), (0, 470))
+        closed = {"day": 1, "served": 0, "revenue": 0, "maintenance": 3, "balance": 467}
+        self.assertEqual(park.preview_day(10), closed)
+        self.assertEqual(park.run_day(10), closed)
+        park.add_path((1, 0))
+        opened = {"day": 2, "served": 4, "revenue": 20, "maintenance": 3, "balance": 484}
+        self.assertEqual(park.preview_day(10), opened)
+        self.assertEqual(park.run_day(10), opened)
+
+    def test_remove_path_preserves_entrance_and_other_cells(self):
+        park = Park()
+        park.add_path((1, 0))
+        park.build((2, 0), 20)
+        before = (set(park.paths), dict(park.rides), park.day, park.balance)
+        for cell in ((0, 0), (2, 0), (3, 0), (-1, 0), [1, 0]):
+            with self.subTest(cell=cell), self.assertRaises(ValueError):
+                park.remove_path(cell)
+        self.assertEqual((park.paths, park.rides, park.day, park.balance), before)
+
+
 if __name__ == "__main__":
     unittest.main()

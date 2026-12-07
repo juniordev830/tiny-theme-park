@@ -89,6 +89,8 @@ Use `park.preview_day(visitantes)` para prever atendimento, receita, manutençã
 
 No núcleo Python, use `park.set_ride_open((2, 0), False)` para fechar temporariamente uma atração já construída nessa posição e `True` para reabrir. Uma atração fechada para de atender e gerar receita, mas mantém o custo de manutenção. A mudança não avança o dia e não acrescenta controles na Unity.
 
+Para testar outro layout no núcleo Python, use `park.remove_path((1, 0))` e confira a prévia. A entrada permanece no mapa; uma atração desconectada deixa de atender, mas mantém a manutenção. Recoloque o caminho com `park.add_path((1, 0))` para restaurar o acesso.
+
 O arquivo `core.py` contém a implementação executável em Python 3.11+ e `tests/test_core.py` cobre regras, entradas inválidas e repetibilidade. O núcleo Python roda de forma independente da versão visual.
 
 Para executar a demonstração:
