@@ -89,9 +89,9 @@ class Park:
             raise ValueError("invalid visitors")
         connected = self.connected_paths()
         revenue = expense = served = 0
-        for ride in self.rides.values():
+        # Allocate scarce visitors in map order, not construction order.
+        for (x, y), ride in sorted(self.rides.items(), key=lambda item: (item[0][1], item[0][0])):
             expense += ride.upkeep
-            x, y = ride.position
             accessible = any(p in connected for p in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)))
             if ride.opened and accessible:
                 count = min(ride.capacity, visitors - served)

@@ -17,6 +17,26 @@ class ParkTests(unittest.TestCase):
         self.assertEqual(report["maintenance"], 3)
         self.assertEqual(report["balance"], 97)
 
+    def test_same_layout_serves_in_map_order_regardless_of_build_order(self):
+        attractions = [((2, 0), 11), ((0, 1), 13), ((3, 1), 17)]
+        parks = []
+        for order in (attractions, reversed(attractions)):
+            park = Park(budget=100)
+            for cell in ((1, 0), (1, 1), (2, 1)):
+                park.add_path(cell)
+            for cell, ticket in order:
+                park.build(cell, cost=10, capacity=2, ticket=ticket, upkeep=2)
+            parks.append(park)
+        self.assertEqual(parks[0].render_map(), parks[1].render_map())
+        expected = {"day": 1, "served": 3, "revenue": 35,
+                    "maintenance": 6, "balance": 99}
+        for park in parks:
+            with self.subTest(build_order=list(park.rides)):
+                self.assertEqual(park.preview_day(3), expected)
+                self.assertEqual((park.day, park.balance), (0, 70))
+                self.assertEqual(park.run_day(3), expected)
+                self.assertEqual((park.day, park.balance), (1, 99))
+
     def test_disconnected_paths_do_not_serve(self):
         park = Park()
         park.add_path((5, 5))

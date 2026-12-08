@@ -87,6 +87,8 @@ Grade de construção, orçamento, conexão de caminhos, capacidade, receita e m
 
 Use `park.preview_day(visitantes)` para prever atendimento, receita, manutenção e saldo sem avançar o dia nem alterar o parque. Para ver cenários alternativos, ajuste o mapa ou o número de visitantes e rode a prévia novamente. Use `park.run_day(visitantes)` para aplicar o mesmo cálculo e avançar um dia.
 
+Quando faltam visitantes para encher todas as atrações, o núcleo Python atende por linha e depois por coluna, na ordem de leitura do mapa. Assim, parques com a mesma disposição e estado têm a mesma receita, mesmo quando as atrações foram construídas em ordens diferentes.
+
 No núcleo Python, use `park.set_ride_open((2, 0), False)` para fechar temporariamente uma atração já construída nessa posição e `True` para reabrir. Uma atração fechada para de atender e gerar receita, mas mantém o custo de manutenção. A mudança não avança o dia e não acrescenta controles na Unity.
 
 Para testar outro layout no núcleo Python, use `park.remove_path((1, 0))` e confira a prévia. A entrada permanece no mapa; uma atração desconectada deixa de atender, mas mantém a manutenção. Recoloque o caminho com `park.add_path((1, 0))` para restaurar o acesso.
