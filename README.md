@@ -99,6 +99,11 @@ Para executar a demonstração:
 python core.py
 ```
 
+Use `python core.py --map` para mostrar o mapa da demonstração sem avançar o
+dia, ou `park.render_map()` para inspecionar um parque personalizado. A legenda:
+`E` entrada, `+` caminho conectado, `-` caminho isolado, `A` atração aberta,
+`F` atração fechada e `.` terreno vazio.
+
 Para verificar o comportamento:
 
 ```bash

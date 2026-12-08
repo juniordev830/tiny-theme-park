@@ -1,4 +1,5 @@
 """Grid-based theme park economics with deterministic visitor simulation."""
+import argparse
 from collections import deque
 from dataclasses import dataclass
 
@@ -71,6 +72,17 @@ class Park:
                     queue.append(neighbor)
         return seen
 
+    def render_map(self) -> str:
+        """Show the current layout without changing the simulation."""
+        connected = self.connected_paths()
+        grid = [["."] * self.size for _ in range(self.size)]
+        for x, y in self.paths:
+            grid[y][x] = "+" if (x, y) in connected else "-"
+        grid[0][0] = "E"
+        for (x, y), ride in self.rides.items():
+            grid[y][x] = "A" if ride.opened else "F"
+        return "\n".join("".join(row) for row in grid)
+
     def preview_day(self, visitors: int) -> dict[str, int]:
         """Forecast the next day with the current layout without changing the park."""
         if type(visitors) is not int or visitors < 0:
@@ -96,7 +108,10 @@ class Park:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run the theme park demo.")
+    parser.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
+    args = parser.parse_args()
     park = Park()
     park.add_path((1, 0))
     park.build((2, 0), 100)
-    print(park.run_day(12))
+    print(park.render_map() if args.map else park.run_day(12))

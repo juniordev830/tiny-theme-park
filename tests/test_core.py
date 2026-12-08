@@ -1,4 +1,7 @@
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from core import Park
 
 
@@ -126,6 +129,27 @@ class ParkTests(unittest.TestCase):
             with self.subTest(cell=cell), self.assertRaises(ValueError):
                 park.remove_path(cell)
         self.assertEqual((park.paths, park.rides, park.day, park.balance), before)
+
+
+class MapTests(unittest.TestCase):
+    def test_map_distinguishes_paths_and_open_status_without_mutation(self):
+        park = Park(size=5)
+        park.add_path((1, 0))
+        park.add_path((2, 0))
+        park.build((3, 0), 10)
+        park.build((0, 1), 10)
+        park.set_ride_open((0, 1), False)
+        self.assertEqual(park.render_map().splitlines(), ["E++A.", "F...."] + ["....."] * 3)
+        park.remove_path((1, 0))
+        before = park.preview_day(7)
+        self.assertEqual(park.render_map().splitlines(), ["E.-A.", "F...."] + ["....."] * 3)
+        self.assertEqual(park.preview_day(7), before)
+        self.assertEqual((park.day, park.balance), (0, 480))
+
+    def test_map_cli_shows_demo_without_advancing(self):
+        script = Path(__file__).resolve().parents[1] / "core.py"
+        result = subprocess.check_output([sys.executable, script, "--map"], text=True)
+        self.assertEqual(result.splitlines(), ["E+A....."] + ["........"] * 7)
 
 
 if __name__ == "__main__":
