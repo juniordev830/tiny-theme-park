@@ -51,6 +51,18 @@ var empty = new ParkEconomy(0, 0);
 empty.SimulateMinute();
 Check(empty.Coins == 0 && empty.LastMinuteNetRevenue == 0, "empty park has no operating revenue");
 Check(park.LastMinuteNetRevenue == park.Visitors * 3 - park.Attractions * 4, "net revenue reflects costs");
+var unopened = new ParkEconomy(300, 0);
+Check(unopened.TryLaunchCampaign(), "marketing can be purchased before the first attraction");
+var unopenedForecast = unopened.PreviewNextMinute();
+Check(unopenedForecast.Visitors == 0 && unopenedForecast.NetRevenue == 0 && unopenedForecast.Balance == 255,
+    "an active campaign does not attract or charge visitors before the park has a ride");
+unopened.SimulateMinute();
+Check(unopened.Visitors == 0 && unopened.Coins == 255 && unopened.CampaignMinutesRemaining == 4,
+    "the campaign countdown runs without generating ticket revenue in an empty park");
+Check(unopened.TryBuildRide(), "the first attraction can open during the campaign");
+unopened.SimulateMinute();
+Check(unopened.Visitors == 6 && unopened.LastMinuteNetRevenue == 14 && unopened.Coins == 169,
+    "the remaining campaign boosts arrivals after the first attraction opens");
 var forecastPark = new ParkEconomy(300, 2);
 Check(forecastPark.TryLaunchCampaign(), "launch a campaign before forecasting");
 var forecast = forecastPark.PreviewNextMinute();

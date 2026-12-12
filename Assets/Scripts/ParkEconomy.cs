@@ -65,7 +65,7 @@ namespace TinyThemePark
         public MinuteForecast PreviewNextMinute()
         {
             bool campaignActive = CampaignMinutesRemaining > 0;
-            int newVisitors = Math.Max(0, Attractions * 3 - 1) + (campaignActive ? 4 : 0);
+            int newVisitors = Attractions == 0 ? 0 : Attractions * 3 - 1 + (campaignActive ? 4 : 0);
             int visitors = Math.Min(150, Visitors + newVisitors);
             int grossIncome = visitors * 3;
             int operatingCosts = Attractions * 4;
