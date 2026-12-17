@@ -49,6 +49,43 @@ O painel apresenta o **saldo líquido do último minuto** (`LastMinuteNetRevenue
 
 A previsão do próximo minuto mostra o saldo esperado com as atrações e a campanha atuais, sem avançar a simulação.
 
+## Mapa de arquitetura
+
+```mermaid
+flowchart TD
+    subgraph UNITY["Protótipo visual · Unity"]
+        play(["Play Mode / entrada do jogador"])
+        bootstrap("ParkBootstrap<br/>Assets/Scripts/ParkBootstrap.cs")
+        scene("Cena e painel<br/>gerados em tempo de execução")
+        play -->|"inicia e recebe controles"| bootstrap
+        bootstrap -->|"monta a cena e renderiza OnGUI"| scene
+    end
+    subgraph ECON["Domínio · C# sem Unity"]
+        economy("ParkEconomy<br/>Assets/Scripts/ParkEconomy.cs")
+        dotnet("Testes de economia<br/>Tests/ParkEconomy.Tests.csproj")
+        dotnet -->|"verificam as regras"| economy
+    end
+    subgraph PY["Simulador independente · Python"]
+        park("Park e Ride<br/>core.py")
+        pytests("Testes de simulação<br/>tests/")
+        pytests -->|"verificam a grade e o dia simulado"| park
+    end
+    bootstrap -->|"consulta e atualiza a economia"| economy
+
+    classDef ui fill:#DCEAF8,stroke:#496785,color:#142638
+    classDef model fill:#DCEEE5,stroke:#4C6B59,color:#163225
+    classDef sim fill:#F1E8D7,stroke:#796446,color:#32271B
+    class play,bootstrap,scene ui
+    class economy,dotnet model
+    class park,pytests sim
+```
+
+- **Unity:** [bootstrap, interação e painel](Assets/Scripts/ParkBootstrap.cs) → [economia C#](Assets/Scripts/ParkEconomy.cs).
+- **Testes C#:** [projeto de testes de economia](Tests/ParkEconomy.Tests.csproj), sem carregar o editor.
+- **Python:** [simulação da grade e do dia](core.py) e [testes](tests/), sem dependência da Unity.
+
+O núcleo Python não alimenta o jogo Unity. Os testes automatizados desses dois núcleos não substituem a validação do Play Mode no editor indicado em [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
+
 ## Núcleo Python e planejamento
 
 ### Primeira experiência proposta
