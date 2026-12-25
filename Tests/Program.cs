@@ -117,3 +117,55 @@ Check(saturated.Visitors == saturatedForecast.Visitors &&
     saturated.MinutesElapsed == 101,
     "saturated forecast matches the next minute");
 Console.WriteLine($"Park economy: {checks} checks passed.");
+
+// A checkpoint retains every field that affects future simulation and reporting.
+var checkpointPark = new ParkEconomy(500, 2);
+Check(checkpointPark.TryLaunchCampaign(), "checkpoint fixture campaign");
+checkpointPark.SimulateMinute();
+Check(checkpointPark.TryBuildRide(), "checkpoint fixture expansion after last minute");
+var checkpoint = checkpointPark.ExportSnapshot();
+var restored = ParkEconomy.FromSnapshot(checkpoint);
+Check(restored.ExportSnapshot() == checkpoint, "checkpoint round trip is canonical");
+Check(!ReferenceEquals(restored, checkpointPark), "restored session is independent");
+for (var minute = 0; minute < 9; minute++)
+{
+    var a = restored.PreviewNextMinute();
+    var b = checkpointPark.PreviewNextMinute();
+    Check(a.Visitors == b.Visitors && a.NetRevenue == b.NetRevenue &&
+        a.Balance == b.Balance && a.Happiness == b.Happiness, "checkpoint predicts same next minute");
+    restored.SimulateMinute();
+    checkpointPark.SimulateMinute();
+    Check(restored.ExportSnapshot() == checkpointPark.ExportSnapshot(), "checkpoint resumes deterministically");
+}
+var capturedBeforeMutation = restored.ExportSnapshot();
+restored.SimulateMinute();
+Check(checkpointPark.ExportSnapshot() == capturedBeforeMutation,
+    "mutating restored checkpoint does not affect original");
+var originalCulture = System.Globalization.CultureInfo.CurrentCulture;
+try
+{
+    System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ar-SA");
+    Check(ParkEconomy.FromSnapshot(checkpoint).ExportSnapshot() == checkpoint,
+        "checkpoint is culture independent");
+}
+finally { System.Globalization.CultureInfo.CurrentCulture = originalCulture; }
+Check(ParkEconomy.FromSnapshot(saturated.ExportSnapshot()).ExportSnapshot() ==
+    saturated.ExportSnapshot(), "checkpoint preserves saturated state");
+Check(ParkEconomy.FromSnapshot(new ParkEconomy().ExportSnapshot()).ExportSnapshot() ==
+    new ParkEconomy().ExportSnapshot(), "checkpoint preserves fresh state");
+
+foreach (string? invalid in new string?[] {
+    null, "", new string('1', 129), "2|300|1|0|70|0|0|0",
+    "1|300|1|0|70|0|0", "1|300|1|0|70|0|0|0|0",
+    "1|-1|1|0|70|0|0|0", "1|300|21|0|70|0|0|0",
+    "1|300|1|151|70|1|0|0", "1|300|1|0|101|0|0|0",
+    "1|300|1|0|70|-1|0|0", "1|300|1|0|70|0|0|6",
+    "1|300|1|0|70|1|451|0", "1|300|1|0|70|0|1|0",
+    "1|300|0|1|70|1|0|0", "1|0300|1|0|70|0|0|0",
+    "1|+300|1|0|70|0|0|0", "1|2147483648|1|0|70|0|0|0", "1|300|1|0|70|0|0|0\n"
+})
+{
+    try { _ = ParkEconomy.FromSnapshot(invalid!); throw new Exception("invalid checkpoint accepted"); }
+    catch (ArgumentException) { Check(true, "invalid checkpoint rejected"); }
+}
+Console.WriteLine($"Park economy including checkpoints: {checks} checks passed.");

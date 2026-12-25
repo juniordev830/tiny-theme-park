@@ -36,7 +36,7 @@ O workflow do GitHub Actions roda este teste de regras de economia. Ele **não**
 - `Tests/`: projeto de testes executável em .NET.
 
 ### Limites
-Protótipo sem sistema de salvamento, mapa editável, navegação por caminhos, física detalhada, modelos finais, UI moderna ou build para distribuição. A cena é gerada em tempo de execução; a aparência precisa ser verificada no editor Unity antes de um release.
+Protótipo visual sem sistema de salvamento, mapa editável, navegação por caminhos, física detalhada, modelos finais, UI moderna ou build para distribuição. A cena é gerada em tempo de execução; a aparência precisa ser verificada no editor Unity antes de um release.
 
 
 ### Campanhas de marketing
@@ -50,6 +50,18 @@ O núcleo `ParkEconomy.cs` permanece independente da Unity e possui testes sobre
 O painel apresenta o **saldo líquido do último minuto** (`LastMinuteNetRevenue`): receita bruta de visitantes menos custo de operação das atrações. O saldo total agora é calculado com aritmética de 64 bits e limitado ao maior inteiro suportado, evitando valores negativos por overflow quando a simulação cresce. Os cenários de limite e receita sem visitantes estão cobertos pelos testes do núcleo; não representam uma contabilidade de produção.
 
 A previsão do próximo minuto mostra o saldo esperado com as atrações e a campanha atuais, sem avançar a simulação.
+
+### Checkpoint do núcleo C#
+
+O núcleo C# oferece uma representação textual versionada da economia por
+`ExportSnapshot()` e recria uma sessão independente por `ParkEconomy.FromSnapshot(texto)`.
+O saldo, as atrações, os visitantes, a satisfação, os minutos, o resultado
+financeiro anterior e a duração restante da campanha são preservados.
+Por exemplo, após exportar uma sessão durante uma campanha, é possível
+restaurá-la e avançar os minutos sem cobrar a promoção novamente.
+A entrada inválida é rejeitada antes de construir o estado restaurado.
+O formato não inclui cena, controles ou arquivo salvo no Unity e não substitui
+o JSON do Python. Veja [formato e limites](docs/DISTRIBUICAO.md#checkpoint-do-núcleo-c).
 
 ## Mapa de arquitetura
 
@@ -66,6 +78,8 @@ flowchart TD
         economy("ParkEconomy<br/>Assets/Scripts/ParkEconomy.cs")
         dotnet("Testes de economia<br/>Tests/ParkEconomy.Tests.csproj")
         dotnet -->|"verificam as regras"| economy
+        checkpoint("Checkpoint textual v1<br/>economia independente")
+        economy -->|"exporta e restaura estado"| checkpoint
     end
     subgraph PY["Simulador independente · Python"]
         park("Park e Ride<br/>core.py")
@@ -80,7 +94,7 @@ flowchart TD
     classDef model fill:#DCEEE5,stroke:#4C6B59,color:#163225
     classDef sim fill:#F1E8D7,stroke:#796446,color:#32271B
     class play,bootstrap,scene ui
-    class economy,dotnet model
+    class economy,dotnet,checkpoint model
     class park,pytests,snapshot sim
 ```
 

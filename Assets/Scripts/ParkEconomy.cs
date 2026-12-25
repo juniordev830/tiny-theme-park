@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace TinyThemePark
 {
@@ -42,6 +43,56 @@ namespace TinyThemePark
             Happiness = 70;
             MinutesElapsed = 0;
             CampaignMinutesRemaining = 0;
+        }
+
+        /// <summary>Canonical versioned checkpoint of the economy, without visual or file state.</summary>
+        public string ExportSnapshot()
+        {
+            return string.Join("|", new[] {
+                "1",
+                Coins.ToString(CultureInfo.InvariantCulture),
+                Attractions.ToString(CultureInfo.InvariantCulture),
+                Visitors.ToString(CultureInfo.InvariantCulture),
+                Happiness.ToString(CultureInfo.InvariantCulture),
+                MinutesElapsed.ToString(CultureInfo.InvariantCulture),
+                LastMinuteNetRevenue.ToString(CultureInfo.InvariantCulture),
+                CampaignMinutesRemaining.ToString(CultureInfo.InvariantCulture)
+            });
+        }
+
+        /// <summary>Restore a separate economy from a bounded, validated checkpoint.</summary>
+        public static ParkEconomy FromSnapshot(string snapshot)
+        {
+            if (snapshot == null || snapshot.Length > 128)
+                throw new ArgumentException("Invalid park checkpoint.", nameof(snapshot));
+            var fields = snapshot.Split('|');
+            if (fields.Length != 8 || fields[0] != "1")
+                throw new ArgumentException("Invalid park checkpoint version or fields.", nameof(snapshot));
+
+            var values = new int[7];
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (!int.TryParse(fields[i + 1], NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out values[i]) ||
+                    fields[i + 1] != values[i].ToString(CultureInfo.InvariantCulture))
+                    throw new ArgumentException("Invalid park checkpoint number.", nameof(snapshot));
+            }
+            int coins = values[0], attractions = values[1], visitors = values[2];
+            int happiness = values[3], minutes = values[4], revenue = values[5], campaign = values[6];
+            if (coins < 0 || attractions < 0 || attractions > 20 || visitors < 0 || visitors > 150 ||
+                happiness < 30 || happiness > 100 || minutes < 0 || revenue < -80 || revenue > 450 ||
+                campaign < 0 || campaign > 5 ||
+                (minutes == 0 && (visitors != 0 || revenue != 0)) ||
+                (attractions == 0 && (visitors != 0 || revenue != 0)))
+                throw new ArgumentException("Invalid park checkpoint state.", nameof(snapshot));
+
+            return new ParkEconomy(coins, attractions) {
+                Visitors = visitors,
+                Happiness = happiness,
+                MinutesElapsed = minutes,
+                LastMinuteNetRevenue = revenue,
+                CampaignMinutesRemaining = campaign
+            };
         }
 
         public bool TryBuildRide()
