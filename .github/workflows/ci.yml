@@ -21,3 +21,14 @@ jobs:
           python-version: "3.12"
       - name: Run domain tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Verify source package and extracted Python suite
+        run: |
+          python scripts/package_candidate.py "$RUNNER_TEMP/tiny-a.zip"
+          python scripts/package_candidate.py "$RUNNER_TEMP/tiny-b.zip"
+          cmp "$RUNNER_TEMP/tiny-a.zip" "$RUNNER_TEMP/tiny-b.zip"
+          python -m zipfile -t "$RUNNER_TEMP/tiny-a.zip"
+          python -m zipfile -e "$RUNNER_TEMP/tiny-a.zip" "$RUNNER_TEMP/tiny-python"
+          cd "$RUNNER_TEMP/tiny-python/tiny-theme-park-0.1.0"
+          sha256sum -c SHA256SUMS
+          python -m unittest discover -s tests -p 'test_*.py' -v

@@ -14,3 +14,16 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: dotnet run --project Tests/ParkEconomy.Tests.csproj --configuration Release
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Verify the standalone C# tests from the source package
+        run: |
+          python scripts/package_candidate.py "$RUNNER_TEMP/tiny-dotnet.zip"
+          python -m zipfile -e "$RUNNER_TEMP/tiny-dotnet.zip" "$RUNNER_TEMP/tiny-dotnet"
+          cd "$RUNNER_TEMP/tiny-dotnet/tiny-theme-park-0.1.0"
+          sha256sum -c SHA256SUMS
+          mkdir "$RUNNER_TEMP/empty-nuget"
+          dotnet restore Tests/ParkEconomy.Tests.csproj --source "$RUNNER_TEMP/empty-nuget"
+          dotnet run --no-restore --project Tests/ParkEconomy.Tests.csproj --configuration Release

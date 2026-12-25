@@ -2,7 +2,7 @@
 
 ## Objetivo e fluxo
 
-Simulação de parque e economia de atrações. ParkBootstrap monta o cenário no Unity. ParkEconomy calcula fluxo e custos, e core.py oferece um modelo separado para as regras.
+Simulação de parque e economia de atrações. ParkBootstrap monta o cenário no Unity. ParkEconomy calcula fluxo e custos, e core.py oferece um modelo separado para as regras e snapshots locais, sem interoperabilidade com o Unity.
 
 **Tecnologias identificadas** · C#, Python, .NET 8, Unity.
 
@@ -14,7 +14,7 @@ Simulação de parque e economia de atrações. ParkBootstrap monta o cenário n
 | --- | --- | --- |
 | [Assets/Scripts/ParkBootstrap.cs](../Assets/Scripts/ParkBootstrap.cs) | Implementação | `TinyThemePark`, `ParkBootstrap`, `Launch`, `Start`, `SetupScene`, `CreateRide`, `SpawnGuests`, `TryAddAttraction`, `TryLaunchMarketing` |
 | [Assets/Scripts/ParkEconomy.cs](../Assets/Scripts/ParkEconomy.cs) | Implementação | `TinyThemePark`, `ParkEconomy`, `SimulateMinute`, `MinuteForecast`, `TryBuildRide`, `TryLaunchCampaign`, `PreviewNextMinute` |
-| [core.py](../core.py) | Implementação | `Ride`, `Park`, `Park.reset`, `Park.inside`, `Park.add_path`, `Park.build`, `Park.connected_paths`, `Park.run_day` |
+| [core.py](../core.py) | Implementação | `Ride`, `Park`, `Park.reset`, `Park.inside`, `Park.add_path`, `Park.build`, `Park.validate_state`, `Park.connected_paths`, `Park.run_day`, `Park.save_snapshot`, `Park.load_snapshot` |
 
 ## Configuração e referências
 
@@ -32,7 +32,7 @@ Como prever o próximo minuto mantendo a simulação atual intacta?
 
 ## Testes versionados
 
-Arquivos para começar a leitura dos cenários de teste: [Tests/Program.cs](../Tests/Program.cs), [tests/test_core.py](../tests/test_core.py).
+Arquivos para começar a leitura dos cenários de teste: [Tests/Program.cs](../Tests/Program.cs), [tests/test_core.py](../tests/test_core.py), [tests/test_snapshot.py](../tests/test_snapshot.py) e [tests/test_package.py](../tests/test_package.py).
 
 Os comandos e versões de runtime usados no CI ficam em [.github/workflows/ci.yml](../.github/workflows/ci.yml), [.github/workflows/unity-core.yml](../.github/workflows/unity-core.yml).
 
