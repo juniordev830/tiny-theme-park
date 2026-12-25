@@ -107,3 +107,11 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Standalone C# and Python core tests; keep local snapshots out of the source tree.
+/Tests/bin/
+/Tests/obj/
+__pycache__/
+*.py[cod]
+/snapshots/
+/tiny-theme-park-*.zip

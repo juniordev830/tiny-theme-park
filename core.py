@@ -1,7 +1,15 @@
 """Grid-based theme park economics with deterministic visitor simulation."""
 import argparse
+import json
+import os
+from pathlib import Path
+import stat
+import tempfile
 from collections import deque
 from dataclasses import dataclass
+
+
+MAX_SNAPSHOT_BYTES = 1_000_000
 
 
 @dataclass
@@ -11,6 +19,20 @@ class Ride:
     ticket: int
     upkeep: int
     opened: bool = True
+
+
+def valid_ride_economics(capacity, ticket, upkeep):
+    return (all(type(value) is int and value >= 0 for value in (capacity, ticket, upkeep))
+            and capacity >= 1)
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate snapshot key")
+        result[key] = value
+    return result
 
 
 class Park:
@@ -46,7 +68,7 @@ class Park:
     def build(self, at, cost, capacity=10, ticket=5, upkeep=2):
         if not self.inside(at) or at in self.paths or at in self.rides:
             raise ValueError("invalid attraction cell")
-        if any(type(x) is not int or x < 0 for x in (cost, capacity, ticket, upkeep)) or capacity < 1:
+        if type(cost) is not int or cost < 0 or not valid_ride_economics(capacity, ticket, upkeep):
             raise ValueError("invalid attraction economics")
         if cost > self.balance:
             raise ValueError("insufficient funds")
@@ -61,7 +83,29 @@ class Park:
             raise ValueError("no attraction at this cell")
         self.rides[at].opened = opened
 
+    def validate_state(self):
+        """Reject corrupt public model data before deriving a report or snapshot."""
+        if type(self.size) is not int or not 3 <= self.size <= 50:
+            raise ValueError("invalid park size")
+        if type(self.initial_budget) is not int or self.initial_budget < 0:
+            raise ValueError("invalid initial budget")
+        # Daily upkeep is allowed to produce debt. Preserve it rather than forgiving it.
+        if type(self.balance) is not int or type(self.day) is not int or self.day < 0:
+            raise ValueError("invalid park balance or day")
+        if (not isinstance(self.paths, set) or (0, 0) not in self.paths
+                or not all(self.inside(cell) for cell in self.paths)):
+            raise ValueError("invalid park paths")
+        if not isinstance(self.rides, dict):
+            raise ValueError("invalid park rides")
+        for cell, ride in self.rides.items():
+            if (not self.inside(cell) or cell in self.paths or not isinstance(ride, Ride)
+                    or not self.inside(ride.position) or ride.position != cell
+                    or not valid_ride_economics(ride.capacity, ride.ticket, ride.upkeep)
+                    or type(ride.opened) is not bool):
+                raise ValueError("invalid attraction state")
+
     def connected_paths(self):
+        self.validate_state()
         seen = {(0, 0)}
         queue = deque(seen)
         while queue:
@@ -106,12 +150,104 @@ class Park:
         self.day = report["day"]
         return report
 
+    def save_snapshot(self, destination):
+        """Write a complete new local snapshot, never replacing an existing path."""
+        self.validate_state()
+        payload = {"version": 1, "size": self.size, "initial_budget": self.initial_budget,
+                   "balance": self.balance, "day": self.day, "paths": sorted(self.paths),
+                   "rides": [
+                       {"position": cell, "capacity": ride.capacity, "ticket": ride.ticket,
+                        "upkeep": ride.upkeep, "opened": ride.opened}
+                       for cell, ride in sorted(self.rides.items())]}
+        data = (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+        if len(data) > MAX_SNAPSHOT_BYTES:
+            raise ValueError("snapshot too large")
+        destination = Path(destination)
+        # A private temporary file is fully written before making the final link.
+        # Hard-link creation is exclusive: no overwrite (including a symlink).
+        output = tempfile.NamedTemporaryFile(dir=destination.parent, delete=False)
+        temporary = Path(output.name)
+        try:
+            with output:
+                output.write(data)
+                output.flush()
+                os.fsync(output.fileno())
+            os.link(temporary, destination)
+        finally:
+            temporary.unlink()
+
+    @classmethod
+    def load_snapshot(cls, source):
+        """Read only a bounded regular file; validate the entire candidate before returning."""
+        source = Path(source)
+        if source.is_symlink() or not source.is_file():
+            raise ValueError("snapshot must be a regular file")
+        flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(os.open(source, flags), "rb") as incoming:
+            info = os.fstat(incoming.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SNAPSHOT_BYTES:
+                raise ValueError("invalid snapshot file size or type")
+            data = incoming.read(MAX_SNAPSHOT_BYTES + 1)
+        if len(data) > MAX_SNAPSHOT_BYTES:
+            raise ValueError("snapshot too large")
+        try:
+            payload = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object)
+        except (ValueError, RecursionError) as exc:
+            raise ValueError("invalid snapshot JSON") from exc
+        fields = {"version", "size", "initial_budget", "balance", "day", "paths", "rides"}
+        if (not isinstance(payload, dict) or payload.keys() != fields
+                or type(payload["version"]) is not int or payload["version"] != 1):
+            raise ValueError("invalid snapshot version or fields")
+        park = cls(payload["size"], payload["initial_budget"])
+        park.balance, park.day = payload["balance"], payload["day"]
+        if (not isinstance(payload["paths"], list) or not isinstance(payload["rides"], list)
+                or len(payload["paths"]) + len(payload["rides"]) > park.size ** 2):
+            raise ValueError("invalid snapshot layout")
+
+        def position(value):
+            if not isinstance(value, list) or not park.inside(tuple(value)):
+                raise ValueError("invalid snapshot position")
+            return tuple(value)
+
+        park.paths = set()
+        for value in payload["paths"]:
+            cell = position(value)
+            if cell in park.paths:
+                raise ValueError("duplicate snapshot path")
+            park.paths.add(cell)
+        for item in payload["rides"]:
+            if not isinstance(item, dict) or item.keys() != {"position", "capacity", "ticket", "upkeep", "opened"}:
+                raise ValueError("invalid snapshot attraction fields")
+            cell = position(item["position"])
+            if cell in park.rides:
+                raise ValueError("duplicate snapshot attraction")
+            park.rides[cell] = Ride(cell, item["capacity"], item["ticket"], item["upkeep"], item["opened"])
+        park.validate_state()
+        return park
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the theme park demo.")
     parser.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
+    parser.add_argument("--load", metavar="JSON", type=Path, help="load a local Python park snapshot")
+    parser.add_argument("--save", metavar="JSON", type=Path, help="save the resulting state to a new file")
+    parser.add_argument("--visitors", type=int, default=12, help="visitors for the simulated day (default 12)")
     args = parser.parse_args()
-    park = Park()
-    park.add_path((1, 0))
-    park.build((2, 0), 100)
-    print(park.render_map() if args.map else park.run_day(12))
+    try:
+        if args.load:
+            park = Park.load_snapshot(args.load)
+        else:
+            park = Park()
+            park.add_path((1, 0))
+            park.build((2, 0), 100)
+        result = park.render_map() if args.map else park.run_day(args.visitors)
+        if args.save:
+            park.save_snapshot(args.save)
+        print(result)
+    except ValueError as exc:
+        parser.error(str(exc))
+    except FileExistsError:
+        parser.error("snapshot destination already exists")
+    except OSError:
+        parser.error("cannot read or create snapshot")

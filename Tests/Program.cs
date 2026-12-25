@@ -1,7 +1,9 @@
 using TinyThemePark;
 
-static void Check(bool condition, string message)
+var checks = 0;
+void Check(bool condition, string message)
 {
+    checks++;
     if (!condition) throw new Exception("Failed: " + message);
 }
 var park = new ParkEconomy();
@@ -93,3 +95,25 @@ var restarted = new ParkEconomy();
 Check(restarted.Coins == 300 && restarted.Attractions == 1 && restarted.MinutesElapsed == 0 &&
     restarted.CampaignMinutesRemaining == 0, "fresh economy has no previous session state");
 Console.WriteLine("Park session sequence passed.");
+
+
+// Core stress case: the constructor accepts a larger layout than the visual
+// prototype, but all economic limits and forecasts still hold.
+var saturated = new ParkEconomy(int.MaxValue, 20);
+Check(!saturated.TryBuildRide(), "expansion above construction limit is rejected");
+for (var minute = 0; minute < 100; minute++)
+    saturated.SimulateMinute();
+var saturatedForecast = saturated.PreviewNextMinute();
+Check(saturated.Visitors == 150 && saturated.Happiness == 100 &&
+    saturated.Coins == int.MaxValue && saturated.MinutesElapsed == 100,
+    "visitor, happiness and balance bounds survive long running core simulation");
+Check(saturatedForecast.Visitors == 150 && saturatedForecast.Balance == int.MaxValue &&
+    saturatedForecast.NetRevenue == 150 * 3 - 20 * 4,
+    "saturated forecast respects limits and upkeep");
+saturated.SimulateMinute();
+Check(saturated.Visitors == saturatedForecast.Visitors &&
+    saturated.Coins == saturatedForecast.Balance &&
+    saturated.LastMinuteNetRevenue == saturatedForecast.NetRevenue &&
+    saturated.MinutesElapsed == 101,
+    "saturated forecast matches the next minute");
+Console.WriteLine($"Park economy: {checks} checks passed.");

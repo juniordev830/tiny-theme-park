@@ -39,7 +39,7 @@ O workflow do GitHub Actions roda este teste de regras de economia. Ele **não**
 Protótipo sem sistema de salvamento, mapa editável, navegação por caminhos, física detalhada, modelos finais, UI moderna ou build para distribuição. A cena é gerada em tempo de execução; a aparência precisa ser verificada no editor Unity antes de um release.
 
 
-### Campanhas de marketing (novo)
+### Campanhas de marketing
 
 Quando há moedas suficientes e nenhuma campanha ativa, é possível comprar uma promoção. O custo cresce com o número de atrações (`45 + 10 × atrações` moedas), e o efeito dura **cinco minutos simulados**. Durante esse período, cada minuto recebe quatro visitantes adicionais (até o limite de capacidade atual) e um bônus de satisfação. Uma campanha ativa não pode ser comprada novamente até expirar. Se o núcleo de economia for iniciado sem atrações, a campanha pode ser contratada antecipadamente, mas só traz visitantes depois que a primeira atração abre; o tempo da campanha continua correndo.
 
@@ -70,6 +70,8 @@ flowchart TD
     subgraph PY["Simulador independente · Python"]
         park("Park e Ride<br/>core.py")
         pytests("Testes de simulação<br/>tests/")
+        snapshot("Snapshot JSON v1 local<br/>arquivo novo")
+        park -->|"salva ou restaura sob pedido"| snapshot
         pytests -->|"verificam a grade e o dia simulado"| park
     end
     bootstrap -->|"consulta e atualiza a economia"| economy
@@ -79,12 +81,12 @@ flowchart TD
     classDef sim fill:#F1E8D7,stroke:#796446,color:#32271B
     class play,bootstrap,scene ui
     class economy,dotnet model
-    class park,pytests sim
+    class park,pytests,snapshot sim
 ```
 
 - **Unity:** [bootstrap, interação e painel](Assets/Scripts/ParkBootstrap.cs) → [economia C#](Assets/Scripts/ParkEconomy.cs).
 - **Testes C#:** [projeto de testes de economia](Tests/ParkEconomy.Tests.csproj), sem carregar o editor.
-- **Python:** [simulação da grade e do dia](core.py) e [testes](tests/), sem dependência da Unity.
+- **Python:** [simulação da grade e do dia](core.py), snapshots JSON e [testes](tests/), sem dependência da Unity.
 
 O núcleo Python não alimenta o jogo Unity. Os testes automatizados desses dois núcleos não substituem a validação do Play Mode no editor indicado em [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
 
@@ -112,11 +114,11 @@ O jogador recebe um terreno com área limitada e orçamento fictício. Pode colo
 
 ### Roteiro de implementação
 
-- [ ] Escolher engine e definir tamanho de grade.
-- [ ] Criar classes de parque, atração e orçamento com testes.
-- [ ] Implementar colocação de objeto e conexão de caminhos.
-- [ ] Simular visitantes com dados fixos e HUD resumido.
-- [ ] Testar build e documentar controles antes de publicar imagens como gameplay.
+- [x] Definir Unity para o protótipo visual e grade configurável de 3 a 50 células no núcleo Python independente.
+- [x] Criar classes de parque, atração e orçamento com testes de domínio.
+- [x] Implementar colocação de atrações e caminhos no Python; o layout visual ainda tem posições fixas.
+- [x] Simular visitantes deterministicamente nos dois núcleos; o HUD foi implementado no código Unity, mas ainda não foi testado no editor.
+- [ ] Validar a sessão visual, controles, desempenho e build Unity antes de publicar imagens como gameplay.
 
 Multiplayer, monetização e física 3D complexa não fazem parte da primeira entrega.
 
@@ -145,6 +147,26 @@ dia, ou `park.render_map()` para inspecionar um parque personalizado. A legenda:
 `E` entrada, `+` caminho conectado, `-` caminho isolado, `A` atração aberta,
 `F` atração fechada e `.` terreno vazio.
 
+O núcleo Python também valida os dados da grade e das atrações antes de
+simular ou desenhar: uma edição direta que deixe capacidade negativa ou
+posição inválida não produz um relatório nem altera o dia ou o saldo.
+A manutenção pode produzir dívida; esse saldo não é apagado quando salvo.
+
+### Salvar e continuar no Python
+
+```bash
+mkdir -p snapshots
+python core.py --save snapshots/parque-dia1.json
+python core.py --load snapshots/parque-dia1.json --visitors 0 --save snapshots/parque-dia2.json
+python core.py --load snapshots/parque-dia2.json --map
+```
+
+O diretório `snapshots/` está no .gitignore. Os arquivos originais não são modificados. `--save` exige destino novo;
+`--load` valida todo o JSON local. Na API, use
+`park.save_snapshot(caminho)` e `Park.load_snapshot(caminho)`.
+O snapshot é somente do núcleo Python, não do jogo Unity. Veja
+[formato, limites e recuperação](docs/DISTRIBUICAO.md#persistência-do-núcleo-python).
+
 Para verificar o comportamento:
 
 ```bash
@@ -152,6 +174,13 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 O GitHub Actions executa a suíte em cada PR. A lista de tarefas do roteiro acima descreve o objetivo completo do jogo e não deve ser interpretada como pronto para publicação.
+
+## Candidato de distribuição de fontes
+
+O [guia de distribuição 0.1.0](docs/DISTRIBUICAO.md) documenta o ZIP
+reproduzível, o manifesto, as dependências, a validação isolada e as
+limitações de distribuição. Não é uma versão comercial do jogo; o editor
+Unity e o build visual ainda não foram validados.
 
 ## Código e roteiro de estudo
 
