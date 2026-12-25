@@ -48,3 +48,32 @@ um filesystem que suporte hard links. Verifique permissões no Windows;
 não é garantia contra perda de energia, administração hostil do diretório
 ou autenticação de arquivos de terceiros. Os testes usam exclusivamente
 parques fictícios e arquivos temporários.
+
+## Checkpoint do núcleo C#
+
+O formato canônico da economia C# é uma linha ASCII com oito campos,
+separados por `|`: versão, moedas, atrações, visitantes, satisfação,
+minutos decorridos, receita líquida do último minuto e minutos restantes
+da campanha. Os números usam cultura invariável; a versão atual é 1.
+A entrada não pode ultrapassar 128 caracteres e não aceita espaços, campos
+extras, zeros à esquerda, sinais positivos ou valores fora dos limites do
+domínio. A restauração cria outra instância, não altera a anterior.
+Exemplo de sessão inicial:
+
+```csharp
+var park = new TinyThemePark.ParkEconomy();
+park.TryLaunchCampaign();
+park.SimulateMinute();
+string checkpoint = park.ExportSnapshot();
+var restored = TinyThemePark.ParkEconomy.FromSnapshot(checkpoint);
+restored.SimulateMinute();
+```
+
+Os testes comparam o estado integral e previsões nos minutos posteriores
+à restauração, inclusive com campanha ativa, expansão, estado inicial e
+saldo saturado. O formato valida tipos e limites, não autentica a origem
+nem comprova a história econômica de um checkpoint. Chame a API na mesma
+thread da simulação; não há sincronização para alterações concorrentes.
+Não existe gravação automática nem controle de restauração no editor
+Unity; o checkpoint é somente da economia C# e não reconstrói a cena,
+animações ou relógio fracionário. Não é compatível com o JSON Python.
