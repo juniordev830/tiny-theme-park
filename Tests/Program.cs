@@ -74,3 +74,22 @@ Check(forecastPark.Visitors == forecast.Visitors && forecastPark.Coins == foreca
     && forecastPark.Happiness == forecast.Happiness && forecastPark.LastMinuteNetRevenue == forecast.NetRevenue,
     "forecast and simulation agree");
 Console.WriteLine("Park economy checks passed, including revenue reporting and overflow protection.");
+
+// Sequence behind B and M in the Unity panel, before the first timer tick.
+var session = new ParkEconomy();
+Check(session.TryBuildRide() && session.Attractions == 2 && session.Coins == 170, "B buys the second ride");
+Check(session.TryLaunchCampaign() && session.Coins == 105, "M charges for the two-ride campaign");
+for (var remaining = 5; remaining > 0; remaining--)
+{
+    var balance = session.Coins;
+    Check(session.CampaignMinutesRemaining == remaining, "campaign countdown");
+    Check(!session.TryLaunchCampaign(), "repeated marketing request rejected");
+    Check(session.Coins == balance && session.CampaignMinutesRemaining == remaining,
+        "repeated request neither charges nor restarts the countdown");
+    session.SimulateMinute();
+}
+Check(session.CampaignMinutesRemaining == 0 && session.Coins == 470, "fifth minute closes campaign");
+var restarted = new ParkEconomy();
+Check(restarted.Coins == 300 && restarted.Attractions == 1 && restarted.MinutesElapsed == 0 &&
+    restarted.CampaignMinutesRemaining == 0, "fresh economy has no previous session state");
+Console.WriteLine("Park session sequence passed.");

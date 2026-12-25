@@ -19,6 +19,8 @@
 - Pressione **M** ou clique em **Iniciar marketing** para promover o parque por cinco minutos simulados.
 - O painel mostra moedas, visitantes, satisfação e custo de expansão.
 
+Consulte o [roteiro de validação no editor](docs/VALIDACAO_UNITY.md) para conferir os controles, o saldo por minuto e a reinicialização.
+
 ### Testes do núcleo sem Unity
 Instale .NET SDK 8 e execute:
 
