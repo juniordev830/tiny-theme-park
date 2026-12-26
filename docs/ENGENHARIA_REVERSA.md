@@ -2,7 +2,7 @@
 
 ## Objetivo e fluxo
 
-Simulação de parque e economia de atrações. ParkBootstrap monta o cenário no Unity. ParkEconomy calcula fluxo e custos e oferece um checkpoint textual de economia, e core.py oferece um modelo separado para as regras e snapshots locais, sem interoperabilidade com o Unity.
+Simulação de parque e economia de atrações. ParkBootstrap monta o cenário no Unity. ParkEconomy calcula fluxo e custos e oferece um checkpoint textual de economia, e core.py oferece um modelo separado para as regras, previsão agregada sem mutação e snapshots locais, sem interoperabilidade com o Unity.
 
 **Tecnologias identificadas** · C#, Python, .NET 8, Unity.
 
@@ -14,7 +14,7 @@ Simulação de parque e economia de atrações. ParkBootstrap monta o cenário n
 | --- | --- | --- |
 | [Assets/Scripts/ParkBootstrap.cs](../Assets/Scripts/ParkBootstrap.cs) | Implementação | `TinyThemePark`, `ParkBootstrap`, `Launch`, `Start`, `SetupScene`, `CreateRide`, `SpawnGuests`, `TryAddAttraction`, `TryLaunchMarketing` |
 | [Assets/Scripts/ParkEconomy.cs](../Assets/Scripts/ParkEconomy.cs) | Implementação | `TinyThemePark`, `ParkEconomy`, `SimulateMinute`, `MinuteForecast`, `TryBuildRide`, `TryLaunchCampaign`, `PreviewNextMinute`, `ExportSnapshot`, `FromSnapshot` |
-| [core.py](../core.py) | Implementação | `Ride`, `Park`, `Park.reset`, `Park.inside`, `Park.add_path`, `Park.build`, `Park.validate_state`, `Park.connected_paths`, `Park.run_day`, `Park.save_snapshot`, `Park.load_snapshot` |
+| [core.py](../core.py) | Implementação | `Ride`, `Park`, `Park.reset`, `Park.inside`, `Park.add_path`, `Park.build`, `Park.validate_state`, `Park.connected_paths`, `Park.preview_day`, `Park.preview_period`, `Park.run_day`, `Park.save_snapshot`, `Park.load_snapshot` |
 
 ## Configuração e referências
 

@@ -85,7 +85,9 @@ flowchart TD
         park("Park e Ride<br/>core.py")
         pytests("Testes de simulação<br/>tests/")
         snapshot("Snapshot JSON v1 local<br/>arquivo novo")
+        forecast("Prévia agregada 1–365 dias<br/>sem alterar estado")
         park -->|"salva ou restaura sob pedido"| snapshot
+        park -->|"calcula cenário fixo"| forecast
         pytests -->|"verificam a grade e o dia simulado"| park
     end
     bootstrap -->|"consulta e atualiza a economia"| economy
@@ -95,7 +97,7 @@ flowchart TD
     classDef sim fill:#F1E8D7,stroke:#796446,color:#32271B
     class play,bootstrap,scene ui
     class economy,dotnet,checkpoint model
-    class park,pytests,snapshot sim
+    class park,pytests,snapshot,forecast sim
 ```
 
 - **Unity:** [bootstrap, interação e painel](Assets/Scripts/ParkBootstrap.cs) → [economia C#](Assets/Scripts/ParkEconomy.cs).
@@ -141,6 +143,14 @@ Multiplayer, monetização e física 3D complexa não fazem parte da primeira en
 Grade de construção, orçamento, conexão de caminhos, capacidade, receita e manutenção diária.
 
 Use `park.preview_day(visitantes)` para prever atendimento, receita, manutenção e saldo sem avançar o dia nem alterar o parque. Para ver cenários alternativos, ajuste o mapa ou o número de visitantes e rode a prévia novamente. Use `park.run_day(visitantes)` para aplicar o mesmo cálculo e avançar um dia.
+
+Para comparar cenários de jogo em um período, use `park.preview_period(visitantes, dias)` ou a CLI:
+
+```bash
+python core.py --forecast 7 --visitors 12
+```
+
+A saída JSON tem `days`, `first_day`, `last_day`, `served`, `revenue`, `maintenance` e `balance` (saldo projetado ao final). Aceita de 1 a 365 dias, considera o mesmo layout e número de visitantes por dia e conserva dívidas. A prévia não constrói atrações, não altera o dia ou saldo atual e não grava arquivos; aceita `--load` para consultar um snapshot, mas rejeita `--map` e `--save`. O modelo usa somente moedas fictícias do simulador Python, não a economia C# nem uma projeção econômica real.
 
 Quando faltam visitantes para encher todas as atrações, o núcleo Python atende por linha e depois por coluna, na ordem de leitura do mapa. Assim, parques com a mesma disposição e estado têm a mesma receita, mesmo quando as atrações foram construídas em ordens diferentes.
 

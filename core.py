@@ -144,6 +144,19 @@ class Park:
         return {"day": self.day + 1, "served": served, "revenue": revenue,
                 "maintenance": expense, "balance": self.balance + revenue - expense}
 
+    def preview_period(self, visitors: int, days: int) -> dict[str, int]:
+        """Aggregate a fixed-layout scenario without advancing the simulation."""
+        if type(days) is not int or not 1 <= days <= 365:
+            raise ValueError("forecast days must be between 1 and 365")
+        # Layout, visitor allocation and upkeep are identical on every day.
+        # Funds only constrain construction, not daily operation.
+        daily = self.preview_day(visitors)
+        revenue = daily["revenue"] * days
+        maintenance = daily["maintenance"] * days
+        return {"days": days, "first_day": daily["day"], "last_day": self.day + days,
+                "served": daily["served"] * days, "revenue": revenue,
+                "maintenance": maintenance, "balance": self.balance + revenue - maintenance}
+
     def run_day(self, visitors: int) -> dict[str, int]:
         report = self.preview_day(visitors)
         self.balance = report["balance"]
@@ -229,11 +242,15 @@ class Park:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the theme park demo.")
-    parser.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
+    mode.add_argument("--forecast", type=int, metavar="DAYS", help="preview totals for 1–365 days without advancing")
     parser.add_argument("--load", metavar="JSON", type=Path, help="load a local Python park snapshot")
     parser.add_argument("--save", metavar="JSON", type=Path, help="save the resulting state to a new file")
     parser.add_argument("--visitors", type=int, default=12, help="visitors for the simulated day (default 12)")
     args = parser.parse_args()
+    if args.forecast is not None and args.save is not None:
+        parser.error("--forecast cannot be combined with --save")
     try:
         if args.load:
             park = Park.load_snapshot(args.load)
@@ -241,10 +258,13 @@ if __name__ == "__main__":
             park = Park()
             park.add_path((1, 0))
             park.build((2, 0), 100)
-        result = park.render_map() if args.map else park.run_day(args.visitors)
-        if args.save:
-            park.save_snapshot(args.save)
-        print(result)
+        if args.forecast is not None:
+            print(json.dumps(park.preview_period(args.visitors, args.forecast), sort_keys=True))
+        else:
+            result = park.render_map() if args.map else park.run_day(args.visitors)
+            if args.save:
+                park.save_snapshot(args.save)
+            print(result)
     except ValueError as exc:
         parser.error(str(exc))
     except FileExistsError:
