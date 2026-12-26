@@ -172,6 +172,60 @@ class ParkTests(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(source.read_bytes(), original)
 
+    def test_ride_diagnostics_explain_allocation_and_unserved_visitors(self):
+        park = Park(size=6, budget=100)
+        park.add_path((1, 0))
+        park.build((5, 5), 10, capacity=9, upkeep=4)
+        park.build((1, 1), 10, capacity=3, ticket=7, upkeep=2)
+        park.build((2, 0), 10, capacity=2, ticket=5, upkeep=1)
+        park.build((0, 1), 10, capacity=9, upkeep=3)
+        park.set_ride_open((0, 1), False)
+        before = (park.day, park.balance, park.render_map())
+        result = park.preview_diagnostics(6)
+        self.assertEqual(result["summary"], park.preview_day(6))
+        self.assertEqual(result["unserved"], 1)
+        self.assertEqual(result["rides"], [
+            {"position": [2, 0], "status": "available", "capacity": 2,
+             "served": 2, "revenue": 10, "maintenance": 1, "net": 9},
+            {"position": [0, 1], "status": "closed", "capacity": 9,
+             "served": 0, "revenue": 0, "maintenance": 3, "net": -3},
+            {"position": [1, 1], "status": "available", "capacity": 3,
+             "served": 3, "revenue": 21, "maintenance": 2, "net": 19},
+            {"position": [5, 5], "status": "disconnected", "capacity": 9,
+             "served": 0, "revenue": 0, "maintenance": 4, "net": -4},
+        ])
+        limited = park.preview_diagnostics(1)
+        self.assertEqual([ride["served"] for ride in limited["rides"]], [1, 0, 0, 0])
+        self.assertEqual(limited["unserved"], 0)
+        self.assertEqual(limited["rides"][2]["status"], "available")
+        self.assertEqual(Park().preview_diagnostics(5), {
+            "summary": Park().preview_day(5), "unserved": 5, "rides": []})
+        self.assertEqual((park.day, park.balance, park.render_map()), before)
+        park.set_ride_open((5, 5), False)
+        self.assertEqual(park.preview_diagnostics(1)["rides"][-1]["status"], "closed")
+        with self.assertRaises(ValueError):
+            park.preview_diagnostics(-1)
+
+    def test_cli_ride_diagnostics_preserves_snapshot_and_rejects_save(self):
+        script = Path(__file__).resolve().parents[1] / "core.py"
+        with tempfile.TemporaryDirectory() as scratch:
+            source = Path(scratch) / "source.json"
+            target = Path(scratch) / "target.json"
+            park = Park()
+            park.build((2, 0), 10)
+            park.save_snapshot(source)
+            original = source.read_bytes()
+            command = [sys.executable, str(script), "--load", str(source),
+                       "--diagnostics", "--visitors", "4"]
+            result = subprocess.run(command, check=True, capture_output=True, timeout=5)
+            self.assertEqual(json.loads(result.stdout), park.preview_diagnostics(4))
+            for options in (["--save", str(target)], ["--map"], ["--forecast", "2"]):
+                refused = subprocess.run(command + options, capture_output=True, timeout=5)
+                self.assertEqual(refused.returncode, 2)
+                self.assertEqual(refused.stdout, b"")
+            self.assertFalse(target.exists())
+            self.assertEqual(source.read_bytes(), original)
+
     def test_remove_path_disconnects_then_readding_restores_access(self):
         park = Park()
         park.add_path((1, 0))

@@ -85,7 +85,7 @@ flowchart TD
         park("Park e Ride<br/>core.py")
         pytests("Testes de simulação<br/>tests/")
         snapshot("Snapshot JSON v1 local<br/>arquivo novo")
-        forecast("Prévia agregada 1–365 dias<br/>sem alterar estado")
+        forecast("Prévia agregada e diagnóstico por atração<br/>sem alterar estado")
         park -->|"salva ou restaura sob pedido"| snapshot
         park -->|"calcula cenário fixo"| forecast
         pytests -->|"verificam a grade e o dia simulado"| park
@@ -151,6 +151,23 @@ python core.py --forecast 7 --visitors 12
 ```
 
 A saída JSON tem `days`, `first_day`, `last_day`, `served`, `revenue`, `maintenance` e `balance` (saldo projetado ao final). Aceita de 1 a 365 dias, considera o mesmo layout e número de visitantes por dia e conserva dívidas. A prévia não constrói atrações, não altera o dia ou saldo atual e não grava arquivos; aceita `--load` para consultar um snapshot, mas rejeita `--map` e `--save`. O modelo usa somente moedas fictícias do simulador Python, não a economia C# nem uma projeção econômica real.
+
+Para entender por que uma atração não traz receita antes de avançar o dia,
+use `park.preview_diagnostics(visitantes)` ou:
+
+```bash
+python core.py --diagnostics --visitors 12
+```
+
+O JSON retorna `summary` (os mesmos totais da prévia diária), `unserved`
+(visitantes não atendidos) e `rides` em ordem de leitura do mapa. Cada atração
+mostra posição, capacidade, atendidos, receita, manutenção, saldo líquido
+(`net`) e situação: `closed` (fechada, mesmo que também desconectada),
+`disconnected` (aberta, mas sem caminho conectado), ou `available`
+(aberta e acessível, inclusive quando não restam visitantes). Todas pagam
+manutenção. O diagnóstico usa a mesma alocação que a simulação, aceita
+`--load`, não altera a grade, o dia ou o saldo e não pode ser combinado com
+`--map`, `--forecast` ou `--save`.
 
 Quando faltam visitantes para encher todas as atrações, o núcleo Python atende por linha e depois por coluna, na ordem de leitura do mapa. Assim, parques com a mesma disposição e estado têm a mesma receita, mesmo quando as atrações foram construídas em ordens diferentes.
 
