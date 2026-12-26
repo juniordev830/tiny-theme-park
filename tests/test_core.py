@@ -1,4 +1,6 @@
+import json
 import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -120,6 +122,55 @@ class ParkTests(unittest.TestCase):
                 operation(-1)
         self.assertEqual((park.day, park.balance), (0, 480))
 
+
+    def test_preview_period_matches_repeated_days_without_mutation(self):
+        park = Park(budget=30)
+        park.add_path((1, 0))
+        park.build((2, 0), 20, capacity=3, ticket=7, upkeep=4)
+        park.build((4, 4), 10, upkeep=6)
+        park.run_day(0)
+        before = (park.day, park.balance, park.render_map())
+        forecast = park.preview_period(2, 4)
+        self.assertEqual((park.day, park.balance, park.render_map()), before)
+        actual = [park.run_day(2) for _ in range(4)]
+        self.assertEqual(forecast, {"days": 4, "first_day": 2, "last_day": 5,
+            "served": sum(row["served"] for row in actual),
+            "revenue": sum(row["revenue"] for row in actual),
+            "maintenance": sum(row["maintenance"] for row in actual),
+            "balance": park.balance})
+
+    def test_preview_period_rejects_invalid_horizon_and_supports_debt(self):
+        park = Park(budget=0)
+        park.build((1, 0), 0, upkeep=5)
+        for days in (0, -1, 366, True, 1.5):
+            with self.assertRaises(ValueError):
+                park.preview_period(0, days)
+        with self.assertRaises(ValueError):
+            park.preview_period(-1, 3)
+        self.assertEqual(park.preview_period(0, 365)["balance"], -1825)
+        self.assertEqual((park.day, park.balance), (0, 0))
+
+    def test_cli_period_preview_preserves_snapshot(self):
+        script = Path(__file__).resolve().parents[1] / "core.py"
+        with tempfile.TemporaryDirectory() as scratch:
+            source = Path(scratch) / "source.json"
+            target = Path(scratch) / "target.json"
+            Park().save_snapshot(source)
+            original = source.read_bytes()
+            base = [sys.executable, str(script), "--load", str(source)]
+            result = subprocess.run(base + ["--forecast", "3", "--visitors", "0"],
+                                    check=True, capture_output=True, timeout=5)
+            self.assertEqual(json.loads(result.stdout), {"days": 3, "first_day": 1,
+                "last_day": 3, "served": 0, "revenue": 0, "maintenance": 0,
+                "balance": 500})
+            for options in (["--forecast", "0"], ["--forecast", "366"],
+                            ["--forecast", "2", "--map"],
+                            ["--forecast", "2", "--save", str(target)]):
+                result = subprocess.run(base + options, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+            self.assertFalse(target.exists())
+            self.assertEqual(source.read_bytes(), original)
 
     def test_remove_path_disconnects_then_readding_restores_access(self):
         park = Park()
