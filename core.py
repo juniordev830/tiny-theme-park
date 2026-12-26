@@ -129,20 +129,31 @@ class Park:
 
     def preview_day(self, visitors: int) -> dict[str, int]:
         """Forecast the next day with the current layout without changing the park."""
+        return self.preview_diagnostics(visitors)["summary"]
+
+    def preview_diagnostics(self, visitors: int) -> dict:
+        """Explain the next day's allocation and costs per attraction, read-only."""
         if type(visitors) is not int or visitors < 0:
             raise ValueError("invalid visitors")
         connected = self.connected_paths()
         revenue = expense = served = 0
+        rides = []
         # Allocate scarce visitors in map order, not construction order.
         for (x, y), ride in sorted(self.rides.items(), key=lambda item: (item[0][1], item[0][0])):
-            expense += ride.upkeep
             accessible = any(p in connected for p in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)))
-            if ride.opened and accessible:
-                count = min(ride.capacity, visitors - served)
-                served += count
-                revenue += count * ride.ticket
-        return {"day": self.day + 1, "served": served, "revenue": revenue,
-                "maintenance": expense, "balance": self.balance + revenue - expense}
+            status = ("closed" if not ride.opened else
+                      "available" if accessible else "disconnected")
+            count = min(ride.capacity, visitors - served) if status == "available" else 0
+            income = count * ride.ticket
+            served += count
+            revenue += income
+            expense += ride.upkeep
+            rides.append({"position": [x, y], "status": status, "capacity": ride.capacity,
+                          "served": count, "revenue": income, "maintenance": ride.upkeep,
+                          "net": income - ride.upkeep})
+        return {"summary": {"day": self.day + 1, "served": served, "revenue": revenue,
+                            "maintenance": expense, "balance": self.balance + revenue - expense},
+                "unserved": visitors - served, "rides": rides}
 
     def preview_period(self, visitors: int, days: int) -> dict[str, int]:
         """Aggregate a fixed-layout scenario without advancing the simulation."""
@@ -244,6 +255,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the theme park demo.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
+    mode.add_argument("--diagnostics", action="store_true", help="explain next-day results per attraction without advancing")
     mode.add_argument("--forecast", type=int, metavar="DAYS", help="preview totals for 1–365 days without advancing")
     parser.add_argument("--load", metavar="JSON", type=Path, help="load a local Python park snapshot")
     parser.add_argument("--save", metavar="JSON", type=Path, help="save the resulting state to a new file")
@@ -251,6 +263,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.forecast is not None and args.save is not None:
         parser.error("--forecast cannot be combined with --save")
+    if args.diagnostics and args.save is not None:
+        parser.error("--diagnostics cannot be combined with --save")
     try:
         if args.load:
             park = Park.load_snapshot(args.load)
@@ -260,6 +274,8 @@ if __name__ == "__main__":
             park.build((2, 0), 100)
         if args.forecast is not None:
             print(json.dumps(park.preview_period(args.visitors, args.forecast), sort_keys=True))
+        elif args.diagnostics:
+            print(json.dumps(park.preview_diagnostics(args.visitors), sort_keys=True))
         else:
             result = park.render_map() if args.map else park.run_day(args.visitors)
             if args.save:
