@@ -150,6 +150,59 @@ class ParkTests(unittest.TestCase):
         self.assertEqual(park.preview_period(0, 365)["balance"], -1825)
         self.assertEqual((park.day, park.balance), (0, 0))
 
+    def test_variable_forecast_matches_individual_days_and_preserves_layout(self):
+        park = Park(budget=100)
+        park.add_path((1, 0))
+        park.build((2, 0), 50, capacity=3, ticket=7, upkeep=4)
+        park.build((4, 4), 20, upkeep=3)
+        park.run_day(0)
+        before = (park.day, park.balance, park.render_map())
+        counts = [0, 2, 8]
+        forecast = park.preview_sequence(counts)
+        self.assertEqual((park.day, park.balance, park.render_map()), before)
+        actual = [park.run_day(count) for count in counts]
+        self.assertEqual(forecast["daily"], [
+            {**report, "visitors": count, "unserved": count - report["served"]}
+            for count, report in zip(counts, actual)
+        ])
+        self.assertEqual(forecast["summary"], {
+            "days": 3, "first_day": 2, "last_day": 4, "served": 5,
+            "revenue": 35, "maintenance": 21, "balance": park.balance,
+            "visitors": 10, "unserved": 5,
+        })
+
+    def test_variable_forecast_rejects_invalid_counts_and_horizon(self):
+        park = Park()
+        before = (park.day, park.balance, park.render_map())
+        for values in ([], [0] * 366, [1, -1], [True], [1.0], "1,2", None):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                park.preview_sequence(values)
+        self.assertEqual(park.preview_sequence([0] * 365)["summary"]["days"], 365)
+        self.assertEqual((park.day, park.balance, park.render_map()), before)
+
+    def test_cli_variable_forecast_is_read_only(self):
+        script = Path(__file__).resolve().parents[1] / "core.py"
+        with tempfile.TemporaryDirectory() as scratch:
+            source = Path(scratch) / "before.json"
+            target = Path(scratch) / "after.json"
+            park = Park()
+            park.build((1, 0), 50, capacity=2)
+            park.save_snapshot(source)
+            original = source.read_bytes()
+            base = [sys.executable, str(script), "--load", str(source)]
+            result = subprocess.run(base + ["--forecast-sequence", "0, 1,8"],
+                                    check=True, capture_output=True, timeout=5)
+            self.assertEqual(json.loads(result.stdout), park.preview_sequence([0, 1, 8]))
+            for options in (["--forecast-sequence", "0,,1"],
+                            ["--forecast-sequence", "-1,2"],
+                            ["--forecast-sequence", "1,2", "--visitors", "1"],
+                            ["--forecast-sequence", "1,2", "--save", str(target)]):
+                refused = subprocess.run(base + options, capture_output=True, timeout=5)
+                self.assertEqual((refused.returncode, refused.stdout), (2, b""))
+                self.assertNotIn(b"Traceback", refused.stderr)
+            self.assertFalse(target.exists())
+            self.assertEqual(source.read_bytes(), original)
+
     def test_cli_period_preview_preserves_snapshot(self):
         script = Path(__file__).resolve().parents[1] / "core.py"
         with tempfile.TemporaryDirectory() as scratch:

@@ -82,3 +82,9 @@ O núcleo Python aceita `--advance DAYS` para simular 1 a 365 dias no layout fix
 combine com `--load` e `--save` em arquivos distintos para preservar a origem.
 O relatório e os testes de restauração do novo snapshot podem ser executados
 a partir do ZIP de fontes, sem Unity.
+
+A prévia variável `--forecast-sequence 0,5,12` também pode usar um snapshot
+como origem; não avança nem grava a sessão. A sequência é incompatível com
+`--save`, `--visitors` e os demais modos da CLI. O pacote conserva o formato
+JSON v1 e permite conferir a previsão diária contra o avanço dia a dia,
+sem dependência de Unity.
