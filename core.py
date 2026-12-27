@@ -168,6 +168,13 @@ class Park:
                 "served": daily["served"] * days, "revenue": revenue,
                 "maintenance": maintenance, "balance": self.balance + revenue - maintenance}
 
+    def advance_period(self, visitors: int, days: int) -> dict[str, int]:
+        """Advance a validated fixed-layout scenario by 1–365 days."""
+        report = self.preview_period(visitors, days)
+        self.balance = report["balance"]
+        self.day = report["last_day"]
+        return report
+
     def run_day(self, visitors: int) -> dict[str, int]:
         report = self.preview_day(visitors)
         self.balance = report["balance"]
@@ -257,6 +264,7 @@ if __name__ == "__main__":
     mode.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
     mode.add_argument("--diagnostics", action="store_true", help="explain next-day results per attraction without advancing")
     mode.add_argument("--forecast", type=int, metavar="DAYS", help="preview totals for 1–365 days without advancing")
+    mode.add_argument("--advance", type=int, metavar="DAYS", help="simulate 1–365 days and optionally save the new state")
     parser.add_argument("--load", metavar="JSON", type=Path, help="load a local Python park snapshot")
     parser.add_argument("--save", metavar="JSON", type=Path, help="save the resulting state to a new file")
     parser.add_argument("--visitors", type=int, default=12, help="visitors for the simulated day (default 12)")
@@ -274,6 +282,11 @@ if __name__ == "__main__":
             park.build((2, 0), 100)
         if args.forecast is not None:
             print(json.dumps(park.preview_period(args.visitors, args.forecast), sort_keys=True))
+        elif args.advance is not None:
+            result = park.advance_period(args.visitors, args.advance)
+            if args.save:
+                park.save_snapshot(args.save)
+            print(json.dumps(result, sort_keys=True))
         elif args.diagnostics:
             print(json.dumps(park.preview_diagnostics(args.visitors), sort_keys=True))
         else:

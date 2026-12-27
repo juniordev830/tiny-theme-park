@@ -85,9 +85,9 @@ flowchart TD
         park("Park e Ride<br/>core.py")
         pytests("Testes de simulação<br/>tests/")
         snapshot("Snapshot JSON v1 local<br/>arquivo novo")
-        forecast("Prévia agregada e diagnóstico por atração<br/>sem alterar estado")
+        forecast("Prévia agregada, avanço em período e diagnóstico por atração<br/>core.py")
         park -->|"salva ou restaura sob pedido"| snapshot
-        park -->|"calcula cenário fixo"| forecast
+        park -->|"prevê ou avança cenário fixo"| forecast
         pytests -->|"verificam a grade e o dia simulado"| park
     end
     bootstrap -->|"consulta e atualiza a economia"| economy
@@ -151,6 +151,20 @@ python core.py --forecast 7 --visitors 12
 ```
 
 A saída JSON tem `days`, `first_day`, `last_day`, `served`, `revenue`, `maintenance` e `balance` (saldo projetado ao final). Aceita de 1 a 365 dias, considera o mesmo layout e número de visitantes por dia e conserva dívidas. A prévia não constrói atrações, não altera o dia ou saldo atual e não grava arquivos; aceita `--load` para consultar um snapshot, mas rejeita `--map` e `--save`. O modelo usa somente moedas fictícias do simulador Python, não a economia C# nem uma projeção econômica real.
+
+Para efetivar um cenário fixo no núcleo Python, use `park.advance_period(visitantes, dias)`
+ou `--advance DAYS` (1 a 365). O mesmo relatório agregado é retornado e o dia
+e saldo passam aos valores finais, sem alterar atrações ou caminhos. Use
+`--save` para persistir a nova cópia; o destino deve ser inexistente e o
+snapshot de origem fica intacto. Sem `--save`, o avanço existe apenas durante
+a execução. Exemplo após criar o snapshot inicial:
+
+```sh
+python core.py --load snapshots/parque-dia1.json --advance 7 --visitors 12 --save snapshots/parque-dia8.json
+```
+
+A operação recusa combinações com `--forecast`, `--diagnostics` e `--map`.
+Argumentos inválidos não alteram o estado nem criam arquivos.
 
 Para entender por que uma atração não traz receita antes de avançar o dia,
 use `park.preview_diagnostics(visitantes)` ou:
