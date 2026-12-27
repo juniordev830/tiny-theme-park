@@ -172,6 +172,46 @@ class ParkTests(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(source.read_bytes(), original)
 
+    def test_advance_period_matches_forecast_and_is_atomic_on_invalid_input(self):
+        park = Park(budget=30)
+        park.add_path((1, 0))
+        park.build((2, 0), 20, capacity=2, ticket=7, upkeep=4)
+        park.run_day(0)
+        before = (park.day, park.balance, park.render_map())
+        for visitors, days in ((-1, 3), (1, 0), (1, 366), (True, 1)):
+            with self.assertRaises(ValueError):
+                park.advance_period(visitors, days)
+            self.assertEqual((park.day, park.balance, park.render_map()), before)
+        forecast = park.preview_period(2, 365)
+        self.assertEqual(park.advance_period(2, 365), forecast)
+        self.assertEqual((park.day, park.balance), (forecast["last_day"], forecast["balance"]))
+        self.assertEqual(park.render_map(), before[2])
+
+    def test_cli_advance_period_saves_new_snapshot_only(self):
+        script = Path(__file__).resolve().parents[1] / "core.py"
+        with tempfile.TemporaryDirectory() as scratch:
+            source = Path(scratch) / "before.json"
+            target = Path(scratch) / "after.json"
+            park = Park(budget=0)
+            park.build((1, 0), 0, upkeep=3)
+            park.save_snapshot(source)
+            original = source.read_bytes()
+            command = [sys.executable, str(script), "--load", str(source),
+                       "--advance", "3", "--visitors", "0", "--save", str(target)]
+            result = subprocess.run(command, check=True, capture_output=True, timeout=5)
+            expected = park.preview_period(0, 3)
+            self.assertEqual(json.loads(result.stdout), expected)
+            restored = Park.load_snapshot(target)
+            self.assertEqual((restored.day, restored.balance), (3, -9))
+            self.assertEqual(restored.render_map(), park.render_map())
+            saved = target.read_bytes()
+            for invalid in (command, command + ["--forecast", "3"],
+                            command[:4] + ["--advance", "0", "--save", str(target)]):
+                refused = subprocess.run(invalid, capture_output=True, timeout=5)
+                self.assertEqual((refused.returncode, refused.stdout), (2, b""))
+            self.assertEqual(target.read_bytes(), saved)
+            self.assertEqual(source.read_bytes(), original)
+
     def test_ride_diagnostics_explain_allocation_and_unserved_visitors(self):
         park = Park(size=6, budget=100)
         park.add_path((1, 0))

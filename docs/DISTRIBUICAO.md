@@ -77,3 +77,8 @@ thread da simulação; não há sincronização para alterações concorrentes.
 Não existe gravação automática nem controle de restauração no editor
 Unity; o checkpoint é somente da economia C# e não reconstrói a cena,
 animações ou relógio fracionário. Não é compatível com o JSON Python.
+
+O núcleo Python aceita `--advance DAYS` para simular 1 a 365 dias no layout fixo;
+combine com `--load` e `--save` em arquivos distintos para preservar a origem.
+O relatório e os testes de restauração do novo snapshot podem ser executados
+a partir do ZIP de fontes, sem Unity.
