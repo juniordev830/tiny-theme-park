@@ -168,6 +168,29 @@ class Park:
                 "served": daily["served"] * days, "revenue": revenue,
                 "maintenance": maintenance, "balance": self.balance + revenue - maintenance}
 
+    def preview_sequence(self, visitors: list[int] | tuple[int, ...]) -> dict:
+        """Forecast varying daily visitor counts, with no changes to the park."""
+        if not isinstance(visitors, (list, tuple)) or not 1 <= len(visitors) <= 365:
+            raise ValueError("forecast sequence must contain 1–365 days")
+        if any(type(count) is not int or count < 0 for count in visitors):
+            raise ValueError("invalid visitors")
+        balance = self.balance
+        daily = []
+        summary = {"days": len(visitors), "first_day": self.day + 1,
+                   "last_day": self.day + len(visitors), "served": 0,
+                   "revenue": 0, "maintenance": 0, "visitors": 0,
+                   "unserved": 0}
+        for offset, count in enumerate(visitors, start=1):
+            report = self.preview_day(count)
+            balance += report["revenue"] - report["maintenance"]
+            report.update(day=self.day + offset, balance=balance,
+                          visitors=count, unserved=count - report["served"])
+            daily.append(report)
+            for key in ("served", "revenue", "maintenance", "visitors", "unserved"):
+                summary[key] += report[key]
+        summary["balance"] = balance
+        return {"summary": summary, "daily": daily}
+
     def advance_period(self, visitors: int, days: int) -> dict[str, int]:
         """Advance a validated fixed-layout scenario by 1–365 days."""
         report = self.preview_period(visitors, days)
@@ -264,11 +287,24 @@ if __name__ == "__main__":
     mode.add_argument("--map", action="store_true", help="show the demo layout instead of running a day")
     mode.add_argument("--diagnostics", action="store_true", help="explain next-day results per attraction without advancing")
     mode.add_argument("--forecast", type=int, metavar="DAYS", help="preview totals for 1–365 days without advancing")
+    mode.add_argument("--forecast-sequence", metavar="COUNTS", help="preview 1–365 comma-separated daily visitor counts without advancing")
     mode.add_argument("--advance", type=int, metavar="DAYS", help="simulate 1–365 days and optionally save the new state")
     parser.add_argument("--load", metavar="JSON", type=Path, help="load a local Python park snapshot")
     parser.add_argument("--save", metavar="JSON", type=Path, help="save the resulting state to a new file")
-    parser.add_argument("--visitors", type=int, default=12, help="visitors for the simulated day (default 12)")
+    parser.add_argument("--visitors", type=int, default=None, help="visitors for the simulated day (default 12)")
     args = parser.parse_args()
+    if args.forecast_sequence is not None:
+        if args.save is not None or args.visitors is not None:
+            parser.error("--forecast-sequence cannot be combined with --save or --visitors")
+        parts = args.forecast_sequence.split(",", 365)
+        if not 1 <= len(parts) <= 365:
+            parser.error("forecast sequence must contain 1–365 days")
+        try:
+            counts = [int(part.strip()) for part in parts]
+        except ValueError:
+            parser.error("invalid daily visitor count")
+    if args.visitors is None:
+        args.visitors = 12
     if args.forecast is not None and args.save is not None:
         parser.error("--forecast cannot be combined with --save")
     if args.diagnostics and args.save is not None:
@@ -280,7 +316,9 @@ if __name__ == "__main__":
             park = Park()
             park.add_path((1, 0))
             park.build((2, 0), 100)
-        if args.forecast is not None:
+        if args.forecast_sequence is not None:
+            print(json.dumps(park.preview_sequence(counts), sort_keys=True))
+        elif args.forecast is not None:
             print(json.dumps(park.preview_period(args.visitors, args.forecast), sort_keys=True))
         elif args.advance is not None:
             result = park.advance_period(args.visitors, args.advance)

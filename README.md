@@ -85,9 +85,9 @@ flowchart TD
         park("Park e Ride<br/>core.py")
         pytests("Testes de simulação<br/>tests/")
         snapshot("Snapshot JSON v1 local<br/>arquivo novo")
-        forecast("Prévia agregada, avanço em período e diagnóstico por atração<br/>core.py")
+        forecast("Prévia fixa ou variável, avanço e diagnóstico por atração<br/>core.py")
         park -->|"salva ou restaura sob pedido"| snapshot
-        park -->|"prevê ou avança cenário fixo"| forecast
+        park -->|"prevê cenários ou avança período fixo"| forecast
         pytests -->|"verificam a grade e o dia simulado"| park
     end
     bootstrap -->|"consulta e atualiza a economia"| economy
@@ -152,6 +152,21 @@ python core.py --forecast 7 --visitors 12
 
 A saída JSON tem `days`, `first_day`, `last_day`, `served`, `revenue`, `maintenance` e `balance` (saldo projetado ao final). Aceita de 1 a 365 dias, considera o mesmo layout e número de visitantes por dia e conserva dívidas. A prévia não constrói atrações, não altera o dia ou saldo atual e não grava arquivos; aceita `--load` para consultar um snapshot, mas rejeita `--map` e `--save`. O modelo usa somente moedas fictícias do simulador Python, não a economia C# nem uma projeção econômica real.
 
+Para comparar dias com demandas diferentes, use `park.preview_sequence([0, 5, 12])`
+ou a CLI:
+
+```bash
+python core.py --forecast-sequence 0,5,12
+```
+
+Cada posição da sequência corresponde a um dia futuro, no máximo 365 dias.
+A saída JSON contém `summary` com os totais do período, visitantes e não
+atendidos, e `daily` com cada dia, demanda, atendidos, não atendidos,
+receita, manutenção e saldo acumulado em moedas fictícias. A grade não
+muda entre os dias; o saldo atual, o dia e o snapshot de origem permanecem
+intactos. Pode usar `--load`, mas não `--visitors`, `--save` ou outro modo
+de simulação. Este recurso pertence apenas ao modelo Python, não à Unity.
+
 Para efetivar um cenário fixo no núcleo Python, use `park.advance_period(visitantes, dias)`
 ou `--advance DAYS` (1 a 365). O mesmo relatório agregado é retornado e o dia
 e saldo passam aos valores finais, sem alterar atrações ou caminhos. Use
@@ -163,7 +178,7 @@ a execução. Exemplo após criar o snapshot inicial:
 python core.py --load snapshots/parque-dia1.json --advance 7 --visitors 12 --save snapshots/parque-dia8.json
 ```
 
-A operação recusa combinações com `--forecast`, `--diagnostics` e `--map`.
+A operação recusa combinações com `--forecast`, `--forecast-sequence`, `--diagnostics` e `--map`.
 Argumentos inválidos não alteram o estado nem criam arquivos.
 
 Para entender por que uma atração não traz receita antes de avançar o dia,
