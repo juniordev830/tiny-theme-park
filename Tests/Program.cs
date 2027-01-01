@@ -81,6 +81,8 @@ Console.WriteLine("Park economy checks passed, including revenue reporting and o
 var session = new ParkEconomy();
 Check(session.TryBuildRide() && session.Attractions == 2 && session.Coins == 170, "B buys the second ride");
 Check(session.TryLaunchCampaign() && session.Coins == 105, "M charges for the two-ride campaign");
+// Reference balances from docs/VALIDACAO_UNITY.md, independent of the forecast.
+int[] expectedBalances = {124, 170, 243, 343, 470};
 for (var remaining = 5; remaining > 0; remaining--)
 {
     var balance = session.Coins;
@@ -88,7 +90,14 @@ for (var remaining = 5; remaining > 0; remaining--)
     Check(!session.TryLaunchCampaign(), "repeated marketing request rejected");
     Check(session.Coins == balance && session.CampaignMinutesRemaining == remaining,
         "repeated request neither charges nor restarts the countdown");
+    var minute = 6 - remaining;
+    var expected = expectedBalances[minute - 1];
+    Check(session.PreviewNextMinute().Balance == expected, $"panel forecast at minute {minute}");
     session.SimulateMinute();
+    Check(session.MinutesElapsed == minute && session.Coins == expected,
+        $"elapsed time and actual balance at minute {minute}");
+    Check(session.Attractions == 2 && session.CampaignMinutesRemaining == remaining - 1,
+        $"ride count and remaining campaign time at minute {minute}");
 }
 Check(session.CampaignMinutesRemaining == 0 && session.Coins == 470, "fifth minute closes campaign");
 var restarted = new ParkEconomy();
