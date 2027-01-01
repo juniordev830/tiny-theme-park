@@ -4,6 +4,16 @@ Versão indicada em ProjectSettings/ProjectVersion.txt — **2022.3.62f1**.
 
 Em 24/12/2026, o ambiente de revisão não dispunha do editor Unity. As verificações abaixo continuam pendentes. O teste em Tests/Program.cs cobre a sequência da economia sem carregar o cenário.
 
+Em 01/01/2027, o teste de sessão em .NET passou a comparar a previsão do painel com o saldo esperado **antes** de cada avanço. Depois de cada minuto, verifica o saldo observado, as duas atrações e os minutos decorridos e restantes. Ele também verifica a cobrança única e o estado de uma sessão nova.
+
+Para reproduzir a verificação do núcleo, execute na raiz do projeto com o SDK .NET 8.
+
+```sh
+dotnet run --project Tests/ParkEconomy.Tests.csproj --configuration Release
+```
+
+Esse teste chama o núcleo diretamente. A tabela de resultados do editor abaixo só deve ser preenchida após uma sessão no Unity.
+
 ## Sessão de teste
 
 1. Abra uma cena 3D vazia, limpe o Console e inicie o Play Mode. Confira se aparece apenas um TinyThemeParkRuntime com uma SpinningAttraction. Confirme a câmera, a iluminação, o painel, 300 moedas e uma atração.
